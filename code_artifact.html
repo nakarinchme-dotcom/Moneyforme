@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>บันทึกรายรับ-รายจ่ายส่วนตัว</title>
+    <!-- Google Fonts: Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar for history list */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen pb-12">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+                    <!-- Wallet Icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-800 leading-tight">บันทึกรายรับ-รายจ่าย</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">จัดการการเงินส่วนตัวง่ายๆ บันทึกอัตโนมัติในเครื่องคุณ</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <!-- Sync Status Badge -->
+                <button type="button" id="sync-status-badge" onclick="openSheetsModal()"
+                    class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full border transition-all cursor-pointer bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70"
+                    title="คลิกเพื่อดูหรือตั้งค่า Google Sheets">
+                    <span id="sync-status-icon" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="sync-status-text" class="hidden xs:inline sm:inline">โหมดออฟไลน์ (Local)</span>
+                </button>
+
+                <!-- Refresh / Sync Button -->
+                <button type="button" id="btn-sync-now" onclick="syncFromSheets()"
+                    class="p-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
+                    title="ซิงก์ข้อมูลล่าสุดจาก Google Sheets">
+                    <svg id="sync-refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                    </svg>
+                </button>
+
+                <!-- Settings Button -->
+                <button type="button" onclick="openSheetsModal()"
+                    class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors flex items-center gap-1.5"
+                    title="ตั้งค่า Google Sheets">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                    </svg>
+                    <span class="hidden md:inline">ตั้งค่า Sheets</span>
+                </button>
+
+                <span id="current-date-badge" class="hidden lg:inline-block text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 mt-6 sm:mt-8 space-y-6">
+
+        <!-- 1. Summary Cards (3 Cards) -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+            <!-- ยอดคงเหลือสุทธิ -->
+            <div class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-lg shadow-slate-200/80 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-white/5 pointer-events-none"></div>
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-300">ยอดคงเหลือสุทธิ</span>
+                    <span class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
+                        <svg class="w-5 h-5 text-indigo-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="summary-balance" class="text-2xl sm:text-3xl font-bold tracking-tight">0.00</span>
+                    <span class="text-sm text-slate-400">บาท</span>
+                </div>
+            </div>
+
+            <!-- รายรับทั้งหมด -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-emerald-100 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-500">รายรับทั้งหมด</span>
+                    <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5L12 21m0 0l-7.5-7.5M12 21V3" />
+                        </svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="summary-income" class="text-2xl sm:text-3xl font-bold text-emerald-600 tracking-tight">0.00</span>
+                    <span class="text-sm text-slate-400">บาท</span>
+                </div>
+            </div>
+
+            <!-- รายจ่ายทั้งหมด -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-rose-100 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-medium text-slate-500">รายจ่ายทั้งหมด</span>
+                    <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18" />
+                        </svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="summary-expense" class="text-2xl sm:text-3xl font-bold text-rose-500 tracking-tight">0.00</span>
+                    <span class="text-sm text-slate-400">บาท</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2 & 3. Form + Expense Donut Chart -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- ฟอร์มบันทึกรายการใหม่ (Left Column) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                <h2 class="text-base sm:text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    บันทึกรายการใหม่
+                </h2>
+
+                <form id="transaction-form" class="space-y-4">
+                    <!-- ปุ่มสลับประเภท: รายจ่าย / รายรับ -->
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                        <button type="button" id="btn-type-expense" onclick="setType('expense')"
+                            class="py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 bg-white text-rose-600 shadow-sm">
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                            รายจ่าย
+                        </button>
+                        <button type="button" id="btn-type-income" onclick="setType('income')"
+                            class="py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            รายรับ
+                        </button>
+                    </div>
+
+                    <!-- จำนวนเงิน -->
+                    <div>
+                        <label for="amount" class="block text-xs font-medium text-slate-600 mb-1.5">จำนวนเงิน (บาท) <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium">฿</span>
+                            <input type="number" id="amount" step="0.01" min="0.01" required placeholder="0.00"
+                                class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                        </div>
+                    </div>
+
+                    <!-- หมวดหมู่ (เปลี่ยนตามประเภทอัตโนมัติ) -->
+                    <div>
+                        <label for="category" class="block text-xs font-medium text-slate-600 mb-1.5">หมวดหมู่ <span class="text-rose-500">*</span></label>
+                        <select id="category" required
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all cursor-pointer">
+                            <!-- Populated by JS -->
+                        </select>
+                    </div>
+
+                    <!-- รายละเอียด / หมายเหตุ -->
+                    <div>
+                        <label for="description" class="block text-xs font-medium text-slate-600 mb-1.5">รายละเอียด / หมายเหตุ <span class="text-rose-500">*</span></label>
+                        <input type="text" id="description" required placeholder="เช่น ข้าวมันไก่, ค่ารถไฟฟ้า"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                    </div>
+
+                    <!-- วันที่ -->
+                    <div>
+                        <label for="date" class="block text-xs font-medium text-slate-600 mb-1.5">วันที่ <span class="text-rose-500">*</span></label>
+                        <input type="date" id="date" required
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all">
+                    </div>
+
+                    <!-- ปุ่มบันทึก -->
+                    <button type="submit" id="submit-btn"
+                        class="w-full py-3 px-4 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-md shadow-indigo-200 flex items-center justify-center gap-2 mt-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        บันทึกรายการ
+                    </button>
+                </form>
+            </div>
+
+            <!-- กราฟวงกลมสัดส่วนรายจ่าย (Right Column) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base sm:text-lg font-semibold text-slate-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z" />
+                        </svg>
+                        สัดส่วนรายจ่ายตามหมวดหมู่
+                    </h2>
+                    <span class="text-xs font-medium text-slate-400">เฉพาะรายจ่าย</span>
+                </div>
+
+                <div id="chart-container" class="flex-1 flex flex-col sm:flex-row items-center justify-center gap-6 my-auto">
+                    <!-- Canvas -->
+                    <div class="relative w-52 h-52 sm:w-56 sm:h-56 flex-shrink-0">
+                        <canvas id="expenseChart"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="text-xs text-slate-400">รายจ่ายรวม</span>
+                            <span id="chart-total-expense" class="text-lg font-bold text-slate-800">0 ฿</span>
+                        </div>
+                    </div>
+                    <!-- Custom Legend with amount & percentage -->
+                    <div id="chart-legend" class="w-full sm:flex-1 space-y-2.5 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Empty state for chart -->
+                <div id="chart-empty" class="hidden flex-1 flex-col items-center justify-center py-10 text-center">
+                    <div class="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z" />
+                        </svg>
+                    </div>
+                    <p class="text-sm font-medium text-slate-600">ยังไม่มีข้อมูลรายจ่าย</p>
+                    <p class="text-xs text-slate-400 mt-1">เริ่มบันทึกรายจ่ายเพื่อดูกราฟสัดส่วน</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Transaction History -->
+        <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                <div class="flex items-center gap-2">
+                    <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <h2 class="text-base sm:text-lg font-semibold text-slate-800">รายการประวัติย้อนหลัง</h2>
+                    <span id="history-count" class="text-xs font-medium bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">0</span>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+                    <!-- Filter Buttons -->
+                    <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+                        <button type="button" onclick="setFilter('all')" id="filter-all"
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-white text-slate-800 shadow-sm">
+                            ทั้งหมด
+                        </button>
+                        <button type="button" onclick="setFilter('income')" id="filter-income"
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-500 hover:text-emerald-600">
+                            รายรับ
+                        </button>
+                        <button type="button" onclick="setFilter('expense')" id="filter-expense"
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-500 hover:text-rose-500">
+                            รายจ่าย
+                        </button>
+                    </div>
+
+                    <!-- Clear All Button -->
+                    <button type="button" onclick="openClearModal()" id="btn-clear-all"
+                        class="px-3 py-2 rounded-xl text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                        </svg>
+                        ล้างข้อมูลทั้งหมด
+                    </button>
+                </div>
+            </div>
+
+            <!-- List -->
+            <div id="transaction-list" class="space-y-2.5">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Empty state for list -->
+            <div id="list-empty" class="hidden py-12 text-center">
+                <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                    </svg>
+                </div>
+                <p class="text-sm font-medium text-slate-600">ไม่พบรายการในช่วงที่เลือก</p>
+                <p class="text-xs text-slate-400 mt-1">ลองเพิ่มรายการใหม่ หรือเปลี่ยนตัวกรองด้านบน</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Custom Confirmation Modal (แทนการใช้ confirm() / alert()) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-fade-in">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 text-center">ยืนยันการล้างข้อมูล?</h3>
+            <p class="text-sm text-slate-500 text-center mt-2">
+                คุณต้องการลบรายการรายรับ-รายจ่ายทั้งหมดใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้
+            </p>
+            <div class="grid grid-cols-2 gap-3 mt-6">
+                <button type="button" onclick="closeClearModal()"
+                    class="py-2.5 px-4 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+                    ยกเลิก
+                </button>
+                <button type="button" onclick="confirmClearAll()"
+                    class="py-2.5 px-4 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors shadow-sm shadow-rose-200">
+                    ยืนยันลบทั้งหมด
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Sheets Settings Modal -->
+    <div id="sheets-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-fade-in">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M10.875 12c-.621 0-1.125.504-1.125 1.125M12 12c.621 0 1.125.504 1.125 1.125m0 0v1.5c0 .621-.504 1.125-1.125 1.125M12 12v1.5c0 .621-.504 1.125-1.125 1.125" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-800">ตั้งค่าเชื่อม Google Sheets</h3>
+                        <p class="text-xs text-slate-500">ซิงก์ข้อมูลอัตโนมัติผ่าน Google Apps Script</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeSheetsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label for="sheets-api-url-input" class="block text-xs font-medium text-slate-700 mb-1.5">
+                        Google Apps Script Web App URL
+                    </label>
+                    <input type="url" id="sheets-api-url-input"
+                        placeholder="https://script.google.com/macros/s/.../exec"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label for="sheets-api-token-input" class="block text-xs font-medium text-slate-700 mb-1.5">
+                        Secret Token (รหัสลับ)
+                    </label>
+                    <div class="relative">
+                        <input type="password" id="sheets-api-token-input"
+                            placeholder="ตั้งให้ตรงกับใน Google Apps Script"
+                            class="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                        <button type="button" onclick="toggleTokenVisibility()"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                            title="แสดง/ซ่อนรหัสลับ" aria-label="แสดงหรือซ่อนรหัสลับ">
+                            <!-- Eye Icon -->
+                            <svg id="token-eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            <!-- Eye Slash Icon (hidden by default) -->
+                            <svg id="token-eye-slash-icon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick guide -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-xs text-slate-600 space-y-1.5">
+                    <p class="font-semibold text-slate-700">วิธีตั้งค่าใน Google Sheets:</p>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-500">
+                        <li>สร้างแท็บชื่อ <code class="bg-white px-1.5 py-0.5 rounded border text-indigo-600">Transactions</code></li>
+                        <li>ใส่หัวตารางแถวที่ 1 เรียงตามนี้:<br>
+                            <code class="inline-block mt-1 bg-white px-2 py-0.5 rounded border text-slate-700">id | date | type | category | note | amount</code>
+                        </li>
+                        <li>ไปที่ <strong>Extensions &gt; Apps Script</strong> แล้ว Deploy เป็น <strong>Web app</strong> (สิทธิ์: Anyone)</li>
+                        <li>นำ URL ที่ได้ (ลงท้ายด้วย <code class="text-indigo-600">/exec</code>) มาวางด้านบน</li>
+                    </ol>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2 pt-2">
+                    <button type="button" onclick="saveSheetsUrl()"
+                        class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200">
+                        บันทึกและเชื่อมต่อ
+                    </button>
+                    <button type="button" onclick="disconnectSheets()"
+                        class="py-2.5 px-4 rounded-xl text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors">
+                        ยกเลิกการเชื่อมต่อ
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Constants & Configuration ---
+        const STORAGE_KEY = 'thai_personal_expense_tracker_v1';
+        const API_URL_KEY = 'thai_personal_expense_sheets_api_url_v1';
+        const API_TOKEN_KEY = 'thai_personal_expense_sheets_api_token_v1';
+
+        const CATEGORIES = {
+            expense: [
+                'อาหารและเครื่องดื่ม',
+                'การเดินทาง',
+                'ช้อปปิ้ง',
+                'ค่าน้ำ/ไฟ/เน็ต',
+                'ความบันเทิง',
+                'สุขภาพ',
+                'อื่นๆ'
+            ],
+            income: [
+                'เงินเดือน',
+                'รายได้เสริม',
+                'โบนัส',
+                'ขายของ',
+                'อื่นๆ'
+            ]
+        };
+
+        const CATEGORY_COLORS = {
+            'อาหารและเครื่องดื่ม': '#f43f5e', // rose-500
+            'การเดินทาง': '#3b82f6',         // blue-500
+            'ช้อปปิ้ง': '#a855f7',           // purple-500
+            'ค่าน้ำ/ไฟ/เน็ต': '#f59e0b',      // amber-500
+            'ความบันเทิง': '#ec4899',        // pink-500
+            'สุขภาพ': '#10b981',             // emerald-500
+            'อื่นๆ': '#64748b'               // slate-500
+        };
+
+        const CATEGORY_ICONS = {
+            'อาหารและเครื่องดื่ม': '🍜',
+            'การเดินทาง': '🚆',
+            'ช้อปปิ้ง': '🛍️',
+            'ค่าน้ำ/ไฟ/เน็ต': '💡',
+            'ความบันเทิง': '🎬',
+            'สุขภาพ': '💊',
+            'เงินเดือน': '💼',
+            'รายได้เสริม': '💻',
+            'โบนัส': '🎉',
+            'ขายของ': '📦',
+            'อื่นๆ': '📌'
+        };
+
+        // --- App State ---
+        let transactions = [];
+        let currentType = 'expense';
+        let currentFilter = 'all';
+        let expenseChartInstance = null;
+        let lastSyncTime = null;
+
+        // --- Google Sheets API Helpers ---
+        function getApiUrl() {
+            return (localStorage.getItem(API_URL_KEY) || '').trim();
+        }
+
+        function getApiToken() {
+            return (localStorage.getItem(API_TOKEN_KEY) || '').trim();
+        }
+
+        function toggleTokenVisibility() {
+            const input = document.getElementById('sheets-api-token-input');
+            const eyeIcon = document.getElementById('token-eye-icon');
+            const eyeSlashIcon = document.getElementById('token-eye-slash-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                eyeIcon.classList.add('hidden');
+                eyeSlashIcon.classList.remove('hidden');
+            } else {
+                input.type = 'password';
+                eyeIcon.classList.remove('hidden');
+                eyeSlashIcon.classList.add('hidden');
+            }
+        }
+
+        function isUnauthorizedResponse(json) {
+            if (!json || typeof json !== 'object') return false;
+            const errStr = String(json.error || json.message || '').toLowerCase();
+            return (json.ok === false && errStr.includes('unauthorized')) || errStr.includes('unauthorized');
+        }
+
+        function updateSyncStatus(state, detailText = '') {
+            const badge = document.getElementById('sync-status-badge');
+            const icon = document.getElementById('sync-status-icon');
+            const text = document.getElementById('sync-status-text');
+            const refreshIcon = document.getElementById('sync-refresh-icon');
+
+            refreshIcon.classList.remove('animate-spin');
+
+            if (state === 'offline') {
+                badge.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full border transition-all cursor-pointer bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70';
+                icon.className = 'w-2 h-2 rounded-full bg-slate-400';
+                text.textContent = 'โหมดออฟไลน์ (Local)';
+            } else if (state === 'syncing') {
+                badge.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full border transition-all cursor-pointer bg-amber-50 text-amber-700 border-amber-200';
+                icon.className = 'w-2.5 h-2.5 rounded-full border-2 border-amber-500 border-t-transparent animate-spin';
+                text.textContent = detailText || 'กำลังซิงก์...';
+                refreshIcon.classList.add('animate-spin');
+            } else if (state === 'synced') {
+                const timeStr = lastSyncTime ? ` ${lastSyncTime}` : '';
+                badge.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full border transition-all cursor-pointer bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
+                icon.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                text.textContent = `ซิงก์แล้ว${timeStr}`;
+                badge.title = `ซิงก์แล้ว (Google Sheets)${timeStr} - คลิกเพื่อตั้งค่า`;
+            } else if (state === 'error') {
+                badge.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full border transition-all cursor-pointer bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100';
+                icon.className = 'w-2 h-2 rounded-full bg-rose-500';
+                text.textContent = detailText ? `ซิงก์ไม่สำเร็จ: ${detailText}` : 'ซิงก์ไม่สำเร็จ';
+            }
+        }
+
+        function getCurrentTimeLabel() {
+            const now = new Date();
+            return now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function normalizeSheetItem(item) {
+            return {
+                id: String(item.id || ('tx-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6))),
+                date: item.date ? String(item.date).split('T')[0] : getTodayISO(),
+                type: item.type === 'income' ? 'income' : 'expense',
+                category: item.category || 'อื่นๆ',
+                description: item.note || item.description || '',
+                amount: parseFloat(item.amount) || 0
+            };
+        }
+
+        async function syncFromSheets(silent = false) {
+            const apiUrl = getApiUrl();
+            if (!apiUrl) {
+                updateSyncStatus('offline');
+                if (!silent) {
+                    openSheetsModal();
+                    showToast('กรุณาตั้งค่า Google Apps Script URL ก่อนซิงก์');
+                }
+                return false;
+            }
+
+            const apiToken = getApiToken();
+            const separator = apiUrl.includes('?') ? '&' : '?';
+            const requestUrl = apiToken
+                ? `${apiUrl}${separator}token=${encodeURIComponent(apiToken)}`
+                : apiUrl;
+
+            updateSyncStatus('syncing', 'กำลังดึงข้อมูล...');
+            try {
+                const res = await fetch(requestUrl, { method: 'GET' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+
+                if (json.ok === false || isUnauthorizedResponse(json)) {
+                    const msg = isUnauthorizedResponse(json) ? '(Token ไม่ถูกต้อง)' : '';
+                    updateSyncStatus('error', msg);
+                    showToast(isUnauthorizedResponse(json)
+                        ? 'ซิงก์ไม่สำเร็จ: Secret Token ไม่ถูกต้อง'
+                        : `ซิงก์ไม่สำเร็จ: ${json.error || 'เกิดข้อผิดพลาด'}`);
+                    return false;
+                }
+
+                const items = Array.isArray(json.items) ? json.items : (Array.isArray(json) ? json : []);
+
+                transactions = items.map(normalizeSheetItem);
+                saveTransactions();
+                renderApp();
+
+                lastSyncTime = getCurrentTimeLabel();
+                updateSyncStatus('synced');
+                if (!silent) showToast('ซิงก์ข้อมูลจาก Google Sheets เรียบร้อยแล้ว');
+                return true;
+            } catch (err) {
+                console.error('Sync GET error:', err);
+                updateSyncStatus('error');
+                if (!silent) showToast('ซิงก์ไม่สำเร็จ แสดงข้อมูลสำรองในเครื่องแทน');
+                return false;
+            }
+        }
+
+        async function postToSheets(payload) {
+            const apiUrl = getApiUrl();
+            if (!apiUrl) return;
+
+            const apiToken = getApiToken();
+            const bodyPayload = apiToken ? { ...payload, token: apiToken } : payload;
+
+            updateSyncStatus('syncing', 'กำลังบันทึก...');
+            try {
+                const res = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(bodyPayload)
+                });
+                const text = await res.text();
+                let json = null;
+                try {
+                    json = JSON.parse(text);
+                } catch (_) {
+                    // Response wasn't JSON (e.g., opaque or plain text)
+                }
+
+                if (json && (json.ok === false || isUnauthorizedResponse(json))) {
+                    const isUnauth = isUnauthorizedResponse(json);
+                    updateSyncStatus('error', isUnauth ? '(Token ไม่ถูกต้อง)' : '');
+                    showToast(isUnauth
+                        ? 'ซิงก์ไม่สำเร็จ: Secret Token ไม่ถูกต้อง'
+                        : `บันทึกไปยัง Google Sheets ไม่สำเร็จ: ${json.error || 'เกิดข้อผิดพลาด'}`);
+                    return;
+                }
+
+                lastSyncTime = getCurrentTimeLabel();
+                updateSyncStatus('synced');
+            } catch (err) {
+                console.error('Sync POST error:', err);
+                updateSyncStatus('error');
+                showToast('บันทึกในเครื่องแล้ว แต่ส่งไป Google Sheets ไม่สำเร็จ');
+            }
+        }
+
+        // --- Sheets Settings Modal ---
+        function openSheetsModal() {
+            const input = document.getElementById('sheets-api-url-input');
+            const tokenInput = document.getElementById('sheets-api-token-input');
+            input.value = getApiUrl();
+            tokenInput.value = getApiToken();
+            tokenInput.type = 'password';
+            document.getElementById('token-eye-icon').classList.remove('hidden');
+            document.getElementById('token-eye-slash-icon').classList.add('hidden');
+            const modal = document.getElementById('sheets-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSheetsModal() {
+            const modal = document.getElementById('sheets-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function saveSheetsUrl() {
+            const input = document.getElementById('sheets-api-url-input');
+            const tokenInput = document.getElementById('sheets-api-token-input');
+            const url = input.value.trim();
+            const token = tokenInput.value.trim();
+            if (!url) {
+                showToast('กรุณาวาง Google Apps Script URL');
+                return;
+            }
+            localStorage.setItem(API_URL_KEY, url);
+            if (token) {
+                localStorage.setItem(API_TOKEN_KEY, token);
+            } else {
+                localStorage.removeItem(API_TOKEN_KEY);
+            }
+            closeSheetsModal();
+            await syncFromSheets(false);
+        }
+
+        function disconnectSheets() {
+            localStorage.removeItem(API_URL_KEY);
+            localStorage.removeItem(API_TOKEN_KEY);
+            lastSyncTime = null;
+            updateSyncStatus('offline');
+            closeSheetsModal();
+            showToast('ยกเลิกการเชื่อมต่อ Google Sheets และล้างรหัสลับแล้ว');
+        }
+
+        // --- Utility Functions ---
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function getDaysAgoISO(days) {
+            const d = new Date();
+            d.setDate(d.getDate() - days);
+            const offset = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function formatMoney(num) {
+            return Number(num).toLocaleString('th-TH', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatThaiDate(isoDate) {
+            if (!isoDate) return '';
+            const [year, month, day] = isoDate.split('-');
+            const months = [
+                'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
+                'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
+            ];
+            const thaiYear = parseInt(year, 10) + 543;
+            return `${parseInt(day, 10)} ${months[parseInt(month, 10) - 1]} ${thaiYear}`;
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2500);
+        }
+
+        // --- LocalStorage & Initial Sample Data ---
+        function loadTransactions() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw !== null) {
+                    transactions = JSON.parse(raw);
+                } else if (!getApiUrl()) {
+                    // ข้อมูลตัวอย่างเมื่อเปิดใช้งานครั้งแรกและยังไม่ได้ต่อ Google Sheets
+                    transactions = [
+                        {
+                            id: 'sample-1',
+                            type: 'income',
+                            amount: 25000,
+                            category: 'เงินเดือน',
+                            description: 'เงินเดือนประจำเดือน',
+                            date: getDaysAgoISO(5)
+                        },
+                        {
+                            id: 'sample-2',
+                            type: 'expense',
+                            amount: 120,
+                            category: 'อาหารและเครื่องดื่ม',
+                            description: 'ข้าวมันไก่และชานมไข่มุก',
+                            date: getTodayISO()
+                        },
+                        {
+                            id: 'sample-3',
+                            type: 'expense',
+                            amount: 95,
+                            category: 'การเดินทาง',
+                            description: 'ค่ารถไฟฟ้า BTS ไป-กลับ',
+                            date: getTodayISO()
+                        },
+                        {
+                            id: 'sample-4',
+                            type: 'expense',
+                            amount: 1450,
+                            category: 'ค่าน้ำ/ไฟ/เน็ต',
+                            description: 'ค่าไฟฟ้าและอินเทอร์เน็ตบ้าน',
+                            date: getDaysAgoISO(2)
+                        },
+                        {
+                            id: 'sample-5',
+                            type: 'expense',
+                            amount: 890,
+                            category: 'ช้อปปิ้ง',
+                            description: 'เสื้อยืดและของใช้ส่วนตัว',
+                            date: getDaysAgoISO(1)
+                        }
+                    ];
+                    saveTransactions();
+                } else {
+                    transactions = [];
+                }
+            } catch (err) {
+                console.error('Error loading transactions:', err);
+                transactions = [];
+            }
+        }
+
+        function saveTransactions() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            } catch (err) {
+                console.error('Error saving transactions:', err);
+            }
+        }
+
+        // --- Form & Category Controls ---
+        function setType(type) {
+            currentType = type;
+            const btnExpense = document.getElementById('btn-type-expense');
+            const btnIncome = document.getElementById('btn-type-income');
+            const submitBtn = document.getElementById('submit-btn');
+
+            if (type === 'expense') {
+                btnExpense.className = 'py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 bg-white text-rose-600 shadow-sm';
+                btnIncome.className = 'py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700';
+                submitBtn.className = 'w-full py-3 px-4 rounded-xl text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 active:scale-[0.99] transition-all shadow-md shadow-rose-200 flex items-center justify-center gap-2 mt-2';
+            } else {
+                btnIncome.className = 'py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 bg-white text-emerald-600 shadow-sm';
+                btnExpense.className = 'py-2.5 px-4 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700';
+                submitBtn.className = 'w-full py-3 px-4 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] transition-all shadow-md shadow-emerald-200 flex items-center justify-center gap-2 mt-2';
+            }
+
+            populateCategories();
+        }
+
+        function populateCategories() {
+            const select = document.getElementById('category');
+            const list = CATEGORIES[currentType];
+            select.innerHTML = list.map(cat => {
+                const icon = CATEGORY_ICONS[cat] || '📌';
+                return `<option value="${cat}">${icon} ${cat}</option>`;
+            }).join('');
+        }
+
+        function handleAddTransaction(e) {
+            e.preventDefault();
+            const amountInput = document.getElementById('amount');
+            const categoryInput = document.getElementById('category');
+            const descInput = document.getElementById('description');
+            const dateInput = document.getElementById('date');
+
+            const amount = parseFloat(amountInput.value);
+            if (isNaN(amount) || amount <= 0) {
+                showToast('กรุณากรอกจำนวนเงินที่มากกว่า 0');
+                return;
+            }
+
+            const newTx = {
+                id: 'tx-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
+                type: currentType,
+                amount: amount,
+                category: categoryInput.value,
+                description: descInput.value.trim(),
+                date: dateInput.value || getTodayISO()
+            };
+
+            transactions.unshift(newTx);
+            saveTransactions();
+            renderApp();
+
+            // ส่งขึ้น Google Sheets หากตั้งค่า URL ไว้
+            if (getApiUrl()) {
+                postToSheets({
+                    id: newTx.id,
+                    date: newTx.date,
+                    type: newTx.type,
+                    category: newTx.category,
+                    note: newTx.description,
+                    amount: newTx.amount
+                });
+            }
+
+            // Reset inputs (keep date & type for convenient rapid entry)
+            amountInput.value = '';
+            descInput.value = '';
+            amountInput.focus();
+
+            showToast(currentType === 'income' ? 'บันทึกรายรับเรียบร้อยแล้ว' : 'บันทึกรายจ่ายเรียบร้อยแล้ว');
+        }
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(tx => tx.id !== id);
+            saveTransactions();
+            renderApp();
+
+            // ส่งคำสั่งลบไปยัง Google Sheets หากตั้งค่า URL ไว้
+            if (getApiUrl()) {
+                postToSheets({ action: 'delete', id: id });
+            }
+
+            showToast('ลบรายการเรียบร้อยแล้ว');
+        }
+
+        // --- Filter Controls ---
+        function setFilter(filter) {
+            currentFilter = filter;
+            const buttons = {
+                all: document.getElementById('filter-all'),
+                income: document.getElementById('filter-income'),
+                expense: document.getElementById('filter-expense')
+            };
+
+            Object.keys(buttons).forEach(key => {
+                if (key === filter) {
+                    const colorClass = key === 'income' ? 'text-emerald-600' : key === 'expense' ? 'text-rose-500' : 'text-slate-800';
+                    buttons[key].className = `px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-white shadow-sm ${colorClass}`;
+                } else {
+                    const hoverClass = key === 'income' ? 'hover:text-emerald-600' : key === 'expense' ? 'hover:text-rose-500' : 'hover:text-slate-800';
+                    buttons[key].className = `px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-500 ${hoverClass}`;
+                }
+            });
+
+            renderHistory();
+        }
+
+        // --- Clear All Modal ---
+        function openClearModal() {
+            if (transactions.length === 0) {
+                showToast('ไม่มีข้อมูลให้ล้าง');
+                return;
+            }
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeClearModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmClearAll() {
+            transactions = [];
+            saveTransactions();
+            closeClearModal();
+            renderApp();
+            showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว');
+        }
+
+        // --- Rendering ---
+        function renderSummary() {
+            const totalIncome = transactions
+                .filter(tx => tx.type === 'income')
+                .reduce((sum, tx) => sum + tx.amount, 0);
+
+            const totalExpense = transactions
+                .filter(tx => tx.type === 'expense')
+                .reduce((sum, tx) => sum + tx.amount, 0);
+
+            const balance = totalIncome - totalExpense;
+
+            document.getElementById('summary-balance').textContent = formatMoney(balance);
+            document.getElementById('summary-income').textContent = formatMoney(totalIncome);
+            document.getElementById('summary-expense').textContent = formatMoney(totalExpense);
+        }
+
+        function renderChart() {
+            const expenses = transactions.filter(tx => tx.type === 'expense');
+            const chartContainer = document.getElementById('chart-container');
+            const chartEmpty = document.getElementById('chart-empty');
+            const legendEl = document.getElementById('chart-legend');
+            const totalExpenseEl = document.getElementById('chart-total-expense');
+
+            if (expenses.length === 0) {
+                chartContainer.classList.add('hidden');
+                chartEmpty.classList.remove('hidden');
+                chartEmpty.classList.add('flex');
+                if (expenseChartInstance) {
+                    expenseChartInstance.destroy();
+                    expenseChartInstance = null;
+                }
+                return;
+            }
+
+            chartContainer.classList.remove('hidden');
+            chartEmpty.classList.add('hidden');
+            chartEmpty.classList.remove('flex');
+
+            // Group by category
+            const totalsByCategory = {};
+            let totalExpense = 0;
+
+            expenses.forEach(tx => {
+                totalsByCategory[tx.category] = (totalsByCategory[tx.category] || 0) + tx.amount;
+                totalExpense += tx.amount;
+            });
+
+            // Sort descending
+            const sortedEntries = Object.entries(totalsByCategory).sort((a, b) => b[1] - a[1]);
+            const labels = sortedEntries.map(e => e[0]);
+            const data = sortedEntries.map(e => e[1]);
+            const colors = labels.map(label => CATEGORY_COLORS[label] || '#64748b');
+
+            totalExpenseEl.textContent = `${totalExpense.toLocaleString('th-TH', { maximumFractionDigits: 0 })} ฿`;
+
+            // Render Chart.js Donut Chart
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+            if (expenseChartInstance) {
+                expenseChartInstance.destroy();
+            }
+
+            expenseChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '68%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            padding: 10,
+                            cornerRadius: 10,
+                            titleFont: { family: 'Prompt', size: 13 },
+                            bodyFont: { family: 'Prompt', size: 12 },
+                            callbacks: {
+                                label: function (context) {
+                                    const val = context.parsed || 0;
+                                    const pct = totalExpense > 0 ? ((val / totalExpense) * 100).toFixed(1) : 0;
+                                    return ` ${formatMoney(val)} บาท (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Render Custom Legend
+            legendEl.innerHTML = sortedEntries.map(([category, amount]) => {
+                const pct = ((amount / totalExpense) * 100).toFixed(1);
+                const color = CATEGORY_COLORS[category] || '#64748b';
+                const icon = CATEGORY_ICONS[category] || '📌';
+                return `
+                    <div class="flex items-center justify-between text-sm py-1.5 px-2 rounded-lg hover:bg-slate-50 transition-colors">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: ${color}"></span>
+                            <span class="truncate text-slate-700 font-medium">${icon} ${category}</span>
+                        </div>
+                        <div class="text-right flex-shrink-0 ml-3">
+                            <span class="font-semibold text-slate-800">${formatMoney(amount)}</span>
+                            <span class="text-xs text-slate-400 ml-1">(${pct}%)</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderHistory() {
+            const listEl = document.getElementById('transaction-list');
+            const emptyEl = document.getElementById('list-empty');
+            const countEl = document.getElementById('history-count');
+
+            // Sort by date descending
+            const sorted = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+            const filtered = sorted.filter(tx => {
+                if (currentFilter === 'all') return true;
+                return tx.type === currentFilter;
+            });
+
+            countEl.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            listEl.innerHTML = filtered.map(tx => {
+                const isIncome = tx.type === 'income';
+                const icon = CATEGORY_ICONS[tx.category] || '📌';
+                const badgeBg = isIncome ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700';
+                const amountColor = isIncome ? 'text-emerald-600' : 'text-rose-500';
+                const sign = isIncome ? '+' : '-';
+
+                return `
+                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-200 hover:shadow-sm transition-all animate-fade-in">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${badgeBg} flex items-center justify-center text-lg flex-shrink-0">
+                                ${icon}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(tx.description)}</p>
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                                    <span class="text-xs font-medium text-slate-500">${tx.category}</span>
+                                    <span class="text-slate-300">•</span>
+                                    <span class="text-xs text-slate-400">${formatThaiDate(tx.date)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                            <span class="text-sm sm:text-base font-bold ${amountColor} whitespace-nowrap">
+                                ${sign}${formatMoney(tx.amount)} ฿
+                            </span>
+                            <button type="button" onclick="deleteTransaction('${tx.id}')" title="ลบรายการ"
+                                class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderApp() {
+            renderSummary();
+            renderChart();
+            renderHistory();
+        }
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Set default date to today
+            document.getElementById('date').value = getTodayISO();
+            document.getElementById('current-date-badge').textContent = formatThaiDate(getTodayISO());
+
+            // Setup form listener
+            document.getElementById('transaction-form').addEventListener('submit', handleAddTransaction);
+
+            // Load local cache & initialize UI
+            loadTransactions();
+            setType('expense');
+            renderApp();
+
+            // หากตั้งค่า Google Sheets URL ไว้ ให้ซิงก์ข้อมูลล่าสุดตอนเปิดหน้าเว็บ
+            if (getApiUrl()) {
+                syncFromSheets(true);
+            } else {
+                updateSyncStatus('offline');
+            }
+        });
+
+        // Close modals on outside click
+        document.getElementById('confirm-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'confirm-modal') {
+                closeClearModal();
+            }
+        });
+
+        document.getElementById('sheets-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'sheets-modal') {
+                closeSheetsModal();
+            }
+        });
+    </script>
+</body>
+</html>
